@@ -9,8 +9,11 @@ are embedded in the module.
 ## What it provides
 
 - **Registration**: `availablelanguages` finds `.v`, `.vsh`, `.vh`, `.vv`,
-  `v.mod` and V shebang scripts. `languagesinit` adds a `v` catalog entry with
-  the `vls` adapter and a V context provider.
+  `v.mod` and V shebang scripts. `languagesinit` adds a `v` catalog entry naming
+  the `vls` adapter and the `v_context` provider. Those names still resolve to
+  the generic `Provider` placeholders, whose `execute()` reports
+  "provider adapter unavailable"; the implemented `vlang.VlsAdapter` is not
+  wired into that registration yet, and the editor-side LSP UI is deferred.
 - **Queries**: highlights, brackets, indents, outline, overrides, redactions,
   runnables and textobjects, embedded from `vlang/queries/` with
   `$embed_file`. V ships eight of Zed's ten query assets; injections have no
@@ -35,7 +38,9 @@ fields and parameters, attributes (`@[inline]`), compile-time `$` constructs
 (`$if`, `$embed_file`), module and import names, constants, operators and
 punctuation. It also handles `v.mod` (not Go's go.mod), `.vh`/`.vv`, and
 extensionless scripts with a V shebang. `editorapp/v_runnable_line` marks
-`fn main` and `fn test_*`, which `editorui` turns into gutter Run buttons.
+`fn main` and `fn test_*`, which `editorui` draws as gutter play markers on
+macOS. The marker is visual only: it is not connected to a task execution
+action, and no VLS or Run action is wired into the editor UI yet.
 
 ## Ownership
 

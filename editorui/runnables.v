@@ -140,7 +140,27 @@ fn (editor &Editor) v_runnable(row int) bool {
 	document := editor.document()
 	line := document.line(row)
 	defer { drop_owned(line) }
-	return editorapp.v_runnable_line(&line) in [.main_function, .test_function]
+	if editorapp.v_runnable_line(&line) !in [.main_function, .test_function] {
+		return false
+	}
+	// A declaration-shaped line inside a block comment or a multiline string
+	// is not code, so it gets no Run marker. Highlights are prepared for the
+	// rows that were drawn; an unprepared row keeps the old answer.
+	return editor.tabs[editor.active_tab].highlights.is_code(row, v_fn_keyword_at(&line))
+}
+
+// v_fn_keyword_at returns the byte index of the standalone `fn` keyword that
+// v_runnable_line accepted, or 0.
+fn v_fn_keyword_at(line &string) int {
+	if line.len < 2 { return 0 }
+	for at in 0 .. line.len - 1 {
+		if (*line)[at] == `f` && (*line)[at + 1] == `n`
+			&& (at == 0 || (*line)[at - 1] in [` `, `\t`])
+			&& (at + 2 >= line.len || (*line)[at + 2] in [` `, `\t`, `(`]) {
+			return at
+		}
+	}
+	return 0
 }
 
 fn (editor &Editor) rust_runnable(row int) bool {

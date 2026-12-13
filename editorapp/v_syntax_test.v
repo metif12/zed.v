@@ -67,10 +67,12 @@ fn test_v_file_names_are_v() {
 }
 
 fn test_v_shebangs() {
-	for line in ['#!/usr/bin/env v', '#!/usr/bin/v', '#!/usr/bin/env -S v run'] {
+	for line in ['#!/usr/bin/env v', '#!/usr/bin/v', '#!/usr/bin/env -S v run',
+		'#!/usr/bin/env -i NAME=value v', '#!/usr/bin/env -- v'] {
 		assert v_shebang(&line), line
 	}
-	for line in ['#!/usr/bin/env python3', '#!/bin/sh', '#! /usr/bin/env node'] {
+	for line in ['#!/usr/bin/env python3', '#!/bin/sh', '#! /usr/bin/env node',
+		'#!/usr/bin/env -S python3 v', '#!/usr/bin/env python3 v', '#!/usr/bin/env -i v=1 python3'] {
 		assert !v_shebang(&line), line
 	}
 }
@@ -95,6 +97,13 @@ fn test_v_struct_body_fields_and_types() {
 	// The body must close: `bar int` after `}` is not a field.
 	after := v_meaningful(['struct Foo {', '}', 'bar int'])
 	assert .property !in after
+}
+
+fn test_v_struct_body_survives_a_nested_initializer() {
+	// The initializer's closing brace must not end the struct body, or the
+	// field after it loses its property color.
+	kinds := v_meaningful(['struct Outer {', '	inner Inner = Inner{}', '	name  string', '}'])
+	assert kinds == [.type_name, .property, .type_name, .type_name, .property, .type_name]
 }
 
 fn test_v_enum_members_are_constants() {
@@ -184,4 +193,23 @@ fn test_v_runnable_lines() {
 	assert v_runnable('// fn main() {') == .other
 	assert v_runnable('x := fn () {}') == .other
 	assert v_runnable('') == .other
+}
+
+// test_v_run_markers_require_code mirrors the editor's run marker check: a
+// declaration-shaped line inside a comment or a multiline string is not code.
+fn test_v_run_markers_require_code() {
+	lines := ['fn main() {', '\tprintln(1)', '}', '', '// fn main() {', '', '/*',
+		'fn test_commented() {', '*/', '', "text := '", 'fn main() {', "}'", '', 'fn test_real() {',
+		'}']
+	text := '#!/usr/bin/env v\n' + lines.clone().join('\n')
+	document := new_document(text) or { panic(err) }
+	mut highlights := SyntaxHighlights{}
+	highlights.prepare(document, document.line_count())
+	mut code := []bool{}
+	for row, line in lines {
+		at := line.index('fn') or { -1 }
+		code << if at >= 0 { highlights.is_code(row + 1, at) } else { false }
+	}
+	assert code == [true, false, false, false, false, false, false, false, false, false, false,
+		false, false, false, true, false]
 }

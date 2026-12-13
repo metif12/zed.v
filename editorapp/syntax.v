@@ -450,7 +450,9 @@ fn (mut highlights SyntaxHighlights) bracket_is_code(document &Document, row int
 	return highlights.is_code(row, byte_column)
 }
 
-fn (highlights &SyntaxHighlights) is_code(row int, byte_column int) bool {
+// is_code reports whether the byte at `row`, `byte_column` is ordinary code,
+// rather than part of a comment or a string literal.
+pub fn (highlights &SyntaxHighlights) is_code(row int, byte_column int) bool {
 	if row >= highlights.lines.len { return true }
 	first := highlights.first_overlapping_span(row, byte_column)
 	if first < highlights.lines[row].len {

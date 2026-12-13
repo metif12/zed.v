@@ -64,11 +64,42 @@ pub fn v_shebang(line &string) bool {
 		return true
 	}
 	if words[0].ends_with('/env') {
-		for word in words[1..] {
-			if word == 'v' {
-				return true
+		// `env` runs the command after its options and NAME=VALUE
+		// assignments, so a later `v` may just be an argument of another
+		// interpreter (`env -S python3 v`).
+		mut at := 1
+		for at < words.len {
+			word := words[at].clone()
+			if word == '--' {
+				at++
+				break
 			}
+			if word == '-' {
+				at++
+				continue
+			}
+			if word == '-S' || word == '--split-string' {
+				at++
+				if at >= words.len {
+					return false
+				}
+				// -S splits the rest into words; the first one is the command.
+				return words[at].trim_left('"\'') == 'v'
+			}
+			if word.starts_with('--split-string=') {
+				return word.all_after('--split-string=').trim_left('"\'') == 'v'
+			}
+			if word in ['-u', '--unset', '-C', '--chdir'] {
+				at += 2
+				continue
+			}
+			if (word.starts_with('-') && word.len > 1) || word.contains('=') {
+				at++
+				continue
+			}
+			break
 		}
+		return at < words.len && words[at] == 'v'
 	}
 	return false
 }
@@ -272,7 +303,10 @@ fn v_punctuation_kind(line &string, start int, end int, mut state LineSyntaxStat
 	match ch {
 		`{` {
 			state.v_depth++
-			if state.v_declaration != 0 {
+			// Only the brace that opens the declaration body starts it. A
+			// nested initializer's brace must not take over: its closing brace
+			// would end the enclosing declaration.
+			if state.v_declaration != 0 && state.v_body == 0 {
 				state.v_body = state.v_depth
 			}
 			return .punctuation
